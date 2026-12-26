@@ -120,12 +120,39 @@ details{margin-top:6px}details summary{cursor:pointer;color:var(--accent2);font-
 const KEY='321-backend-v1', SKEY='321-backend-session';
 let db=JSON.parse(localStorage.getItem(KEY)||'null')||{};
 /* 資料遷移：保留舊版所有紀錄，補上新模組欄位 */
-['defects','supplies','lost','rentals','daily','users','activity','purchases','events'].forEach(k=>{if(!Array.isArray(db[k]))db[k]=[]});
+['defects','supplies','lost','rentals','daily','users','activity','purchases','events','todos','bureau'].forEach(k=>{if(!Array.isArray(db[k]))db[k]=[]});
 if(!db.compliance)db.compliance={};
 ['dengue','hanta','maintenance'].forEach(k=>{if(!Array.isArray(db.compliance[k]))db.compliance[k]=[]});
 if(!db.users.length)db.users.push({id:'admin',name:'管理員',title:'系統管理員',role:'admin',contact:'',active:true,pinHash:null});
 const save=()=>localStorage.setItem(KEY,JSON.stringify(db));
 save();
+/* seed 2026-12-26：321資料首次載入寫入，版本控管避免重複覆蓋使用者編輯 */
+(function(){
+ const V=1; if((db.seedVersion||0)>=V) return;
+ const add=(k,r)=>{if(!db[k].some(x=>x.id===r.id))db[k].push(r)};
+ const D=(id,date,item,place,cat)=>({id,date,item,place,category:cat||'清潔',worker:'黃泓文',workerId:'admin',status:'已完成',detail:'',result:'已完成'});
+ add('daily',D('seed-d-1216','2026-12-16','4號/2號巷路口清掃','4號/2號巷路口'));
+ add('daily',D('seed-d-1217','2026-12-17','南館割草','南館'));
+ add('daily',D('seed-d-1218','2026-12-18','綠籬修剪','園區'));
+ add('daily',D('seed-d-1219','2026-12-19','南館草原割草','南館草原'));
+ add('daily',D('seed-d-1220','2026-12-20','草叢修剪','大草原'));
+ add('daily',D('seed-d-1222a','2026-12-22','草原旁綠籬修剪','草原旁'));
+ add('daily',D('seed-d-1222b','2026-12-22','38號廁所清潔','38號'));
+ add('daily',D('seed-d-1223a','2026-12-23','綠籬修剪','園區'));
+ add('daily',D('seed-d-1223b','2026-12-23','19號旁廁所清潔','19號旁'));
+ add('daily',D('seed-d-1224a','2026-12-24','防洪池旁綠籬修剪','防洪池旁'));
+ add('daily',D('seed-d-1224b','2026-12-24','南館廁所清潔','南館'));
+ add('daily',D('seed-d-1224c','2026-12-24','北館恆壓機故障復歸','北館','維修'));
+ add('purchases',{id:'seed-p-saw',name:'12吋輕便小型油鋸',spec:'四行程單手鏈鋸，純汽油伐木12寸配1根進口鏈條',qty:1,unit:'台',price:3098,purpose:'園區樹枝修剪',applicant:'黃泓文',applicantId:'admin',urgency:'一般',status:'待核准',note:'福源百貨館（蝦皮）'});
+ add('purchases',{id:'seed-p-mower',name:'型鋼力 HONDA 5.5HP自走式割草機',spec:'TSK163HDA',qty:1,unit:'台',price:18000,purpose:'園區割草',applicant:'黃泓文',applicantId:'admin',urgency:'一般',status:'待核准',note:'源正山鋼索五金行；舊機漏油無法維修'});
+ add('todos',{id:'seed-t-1227',title:'北館恆壓機ERROR燈確認',category:'待辦事項',date:'2026-12-27',detail:'休假前再確認變頻器ERROR燈是否完全消除',status:'待處理'});
+ add('todos',{id:'seed-t-1228',title:'點工週一安排',category:'待辦事項',date:'2026-12-28',detail:'主幹道清掃、40號排屋舍庭院清潔、北館修剪樹枝整理、籬笆牆修剪樹葉整理、北南館廁所清潔',status:'待處理'});
+ add('todos',{id:'seed-t-1231',title:'亨錄監視器廠商場勘',category:'廠商會勘',date:'2026-12-31',detail:'週四場勘，帶最省版監視器位置圖逐點確認',status:'待處理'});
+ add('todos',{id:'seed-t-spring',title:'春節室內活動回覆科長',category:'待辦事項',date:'',detail:'待公司討論後回覆科長',status:'待回覆'});
+ add('bureau',{id:'seed-b-spring',title:'春節室內活動提案「官舍過年」',source:'文化局葉局長2026-12-24交待，待回覆科長',date:'2026-12-24',detail:'1.春聯/御守手作 2.官舍導覽+下午茶 3.懷舊童玩/桌遊 4.在地伴手禮快閃 5.攝影打卡。含人流管制、消防通道、古蹟牆面不釘掛。日期、預算、人力待公司確認。',status:'待回覆'});
+ db.seedVersion=V; save();
+})();
+
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const today=()=>new Date().toISOString().slice(0,10);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -181,6 +208,8 @@ const MODULES={
  rentals:{title:'租借品',fields:[['name','物品名稱','text'],['code','編號','text'],['borrower','借用人','text'],['out','借出日期','date'],['due','預計歸還','date'],['back','歸還日期','date'],['status','狀態','select',['可借用','借出中','維修中']]],head:r=>r.name,meta:r=>[r.code,'借用人：'+(r.borrower||'-'),'借出：'+(r.out||'-')+'／預計歸還：'+(r.due||'-')+'／歸還：'+(r.back||'-')]},
  daily:{title:'每日工作記錄表',fields:[['date','日期','date'],['workerId','工作人員','user'],['item','工作項目','text'],['detail','細項說明','textarea'],['category','類別','select',['巡檢','清潔','維修','行政','活動支援','請購','其他']],['place','地點','text'],['time','預計／實際時間','text'],['hours','工時（小時）','number'],['qty','數量','text'],['result','處理情形','textarea'],['improveNote','待改善原因／後續處理','textarea'],['status','狀態','select',['待處理','進行中','已完成','待改善']]],head:r=>r.item,meta:r=>[r.date,r.worker,r.category,r.place,r.detail,r.result,r.status==='待改善'&&r.improveNote?'待改善：'+r.improveNote:'']},
  events:{title:'行事曆事件',fields:[['title','標題','text'],['date','日期','date'],['endDate','結束日期','date'],['start','開始時間','time'],['end','結束時間','time'],['category','類別','select',['園區活動','巡檢排程','重要日期','其他']],['place','地點','text'],['note','備註','textarea']],head:r=>r.title,meta:r=>[(r.date||'')+(r.endDate&&r.endDate!==r.date?' ～ '+r.endDate:''),[r.start,r.end].filter(Boolean).join('～'),r.category,r.place,r.note]},
+ todos:{title:'待辦事項及廠商會勘',fields:[['title','事項','text'],['category','類別','select',['待辦事項','廠商會勘']],['date','期限／日期','date'],['detail','說明','textarea'],['status','狀態','select',['待處理','進行中','待回覆','已完成']]],head:r=>r.title,meta:r=>[r.category,r.date,r.detail,r.status]},
+ bureau:{title:'文化局交待事項',fields:[['title','事項','text'],['source','來源','text'],['date','日期','date'],['detail','內容','textarea'],['status','狀態','select',['待處理','進行中','待回覆','已完成']]],head:r=>r.title,meta:r=>[r.source,r.date,r.detail,r.status]},
  purchases:{title:'請購物品',fields:[['name','物品名稱','text'],['spec','規格','text'],['qty','數量','number'],['unit','單位','text'],['price','預估單價（元）','number'],['purpose','用途／地點','text'],['applicantId','申請人','user'],['urgency','急迫程度','select',['一般','急件','非常急']],['status','狀態','select',['待核准','已核准','已採購','已到貨','退回']],['note','備註','textarea']],head:r=>r.name,meta:r=>[r.spec,`數量 ${r.qty||0} ${r.unit||''} × 單價 ${r.price||0} 元＝總價 ${purchaseTotal(r)} 元`,r.purpose,'申請人：'+(r.applicant||'-'),r.urgency,r.note]}
 };
 const FOLDERS={
@@ -285,7 +314,7 @@ function logout(){
 }
 
 /* ---------- 主版面 ---------- */
-const NAV=[['home','今日工作','🏠'],['defects','缺失','⚠️'],['daily','每日工作','📋'],['calendar','行事曆','📅'],['purchases','請購','🛒'],['supplies','備品','📦'],['lost','遺失物','🔍'],['rentals','租借','🔑'],['compliance','文化局備查','📁'],['users','人員管理','👥']];
+const NAV=[['home','今日工作','🏠'],['defects','缺失','⚠️'],['daily','每日工作','📋'],['calendar','行事曆','📅'],['purchases','請購','🛒'],['supplies','備品','📦'],['lost','遺失物','🔍'],['rentals','租借','🔑'],['todos','待辦及廠商會勘','✅'],['bureau','文化局交待事項','🏛️'],['compliance','文化局備查','📁'],['users','人員管理','👥']];
 function render(){
  const u=me();
  if(!u)return renderLogin();
